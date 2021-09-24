@@ -57,7 +57,7 @@
   uint8_t singlenozzle_fan_speed[EXTRUDERS];
 #endif
 
-#if ENABLED(MAGNETIC_PARKING_EXTRUDER) || defined(EVENT_GCODE_AFTER_TOOLCHANGE) || (ENABLED(PARKING_EXTRUDER) && PARKING_EXTRUDER_SOLENOIDS_DELAY > 0)
+#if ENABLED(MAGNETIC_PARKING_EXTRUDER) || defined(EVENT_GCODE_AFTER_TOOLCHANGE) || (ENABLED(PARKING_EXTRUDER) && PARKING_EXTRUDER_SOLENOIDS_DELAY > 0) || ENABLED(MECHANIC_PARKING_EXTRUDER)
   #include "../gcode/gcode.h"
 #endif
 
@@ -158,6 +158,104 @@ inline void _line_to_current(const AxisEnum fr_axis, const float fscale=1) {
 }
 inline void slow_line_to_current(const AxisEnum fr_axis) { _line_to_current(fr_axis, 0.5f); }
 inline void fast_line_to_current(const AxisEnum fr_axis) { _line_to_current(fr_axis); }
+
+#define SW_FR1 MMM_TO_MMS(9000)
+#define SW_FR2 MMM_TO_MMS(1000)
+#define SW_LEFT_X1 10.0
+#define SW_LEFT_X2 1.0
+#define SW_RIGHT_X1 210.0
+#define SW_RIGHT_X2 219.0
+
+
+typedef struct
+{
+    float coord;
+    float speed;
+    uint8_t axis;
+} sw_move_t;
+
+constexpr sw_move_t sw_moves[2][6] = {
+    // E0
+    {{ .coord = SW_RIGHT_X1,
+       .speed = SW_FR1,
+       .axis = 0},
+     { .coord = 0,
+       .speed = SW_FR1,
+       .axis = 1},
+     { .coord = SW_RIGHT_X2,
+       .speed = SW_FR2,
+       .axis = 0},
+     { .coord = SW_RIGHT_X1,
+       .speed = SW_FR1,
+       .axis = 0},
+     { .coord = SW_RIGHT_X2,
+       .speed = SW_FR1,
+       .axis = 0},
+     { .coord = SW_RIGHT_X1,
+       .speed = SW_FR1,
+       .axis = 0}},
+
+    // E1
+    {{ .coord = SW_LEFT_X1,
+       .speed = SW_FR1,
+       .axis = 0},
+     { .coord = 0,
+       .speed = SW_FR1,
+       .axis = 1},
+     { .coord = SW_LEFT_X2,
+       .speed = SW_FR2,
+       .axis = 0},
+     { .coord = SW_LEFT_X1,
+       .speed = SW_FR1,
+       .axis = 0},
+     { .coord = SW_LEFT_X2,
+       .speed = SW_FR1,
+       .axis = 0},
+     { .coord = SW_LEFT_X1,
+       .speed = SW_FR1,
+       .axis = 0}},
+
+};
+
+
+inline void mechanic_parking_extruder_tool_change(const uint8_t new_tool)
+{
+    const float oldx = current_position.x,
+                oldy = current_position.y;
+
+    int i;
+
+    if (homing_needed_error()) return;
+
+    if (new_tool > 1) return;
+
+    for(i = 0; i < 6; i++)
+    {
+        const sw_move_t *p = &sw_moves[new_tool][i];
+        // Don't break switch
+        if(p->axis == 0)
+        {
+            current_position.x = p->coord;
+        } else
+        {
+            current_position.y = p->coord;
+        }
+
+        planner.buffer_line(current_position, p->speed, 0);
+        planner.synchronize();
+    }
+
+    current_position.y = oldy;
+
+    planner.buffer_line(current_position, SW_FR1, 0);
+    planner.synchronize();
+
+    current_position.x = oldx;
+
+    planner.buffer_line(current_position, SW_FR1, 0);
+    planner.synchronize();
+}
+
 
 #if ENABLED(MAGNETIC_PARKING_EXTRUDER)
 
@@ -1003,6 +1101,8 @@ void tool_change(const uint8_t new_tool, bool no_move/*=false*/) {
 
       #if ENABLED(DUAL_X_CARRIAGE)
         dualx_tool_change(new_tool, no_move);
+      #elif ENABLED(MECHANIC_PARKING_EXTRUDER)
+        mechanic_parking_extruder_tool_change(new_tool);
       #elif ENABLED(PARKING_EXTRUDER)                                   // Dual Parking extruder
         parking_extruder_tool_change(new_tool, no_move);
       #elif ENABLED(MAGNETIC_PARKING_EXTRUDER)                          // Magnetic Parking extruder
