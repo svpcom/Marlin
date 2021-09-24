@@ -50,6 +50,7 @@
 #endif
 
 #if EITHER(MAGNETIC_PARKING_EXTRUDER, TOOL_SENSOR) \
+  || ENABLED(MECHANIC_PARKING_EXTRUDER) \
   || defined(EVENT_GCODE_TOOLCHANGE_T0) || defined(EVENT_GCODE_TOOLCHANGE_T1) || defined(EVENT_GCODE_AFTER_TOOLCHANGE) \
   || (ENABLED(PARKING_EXTRUDER) && PARKING_EXTRUDER_SOLENOIDS_DELAY > 0)
   #include "../gcode/gcode.h"
@@ -155,6 +156,104 @@ void _line_to_current(const AxisEnum fr_axis, const float fscale=1) {
 }
 void slow_line_to_current(const AxisEnum fr_axis) { _line_to_current(fr_axis, 0.2f); }
 void fast_line_to_current(const AxisEnum fr_axis) { _line_to_current(fr_axis, 0.5f); }
+
+#define SW_FR0 MMM_TO_MMS(18000)
+#define SW_FR1 MMM_TO_MMS(9000)
+#define SW_FR2 MMM_TO_MMS(1000)
+#define SW_BOTTOM_Y -10.0
+#define SW_LEFT_X1 10.0
+#define SW_LEFT_X2 0.8
+#define SW_RIGHT_X1 210.0
+#define SW_RIGHT_X2 219.0
+
+typedef struct
+{
+    float coord;
+    float speed;
+    uint8_t axis;
+} sw_move_t;
+
+constexpr sw_move_t sw_moves[2][6] = {
+    // E0
+    {{ .coord = SW_RIGHT_X1,
+       .speed = SW_FR0,
+       .axis = 0},
+     { .coord = SW_BOTTOM_Y,
+       .speed = SW_FR0,
+       .axis = 1},
+     { .coord = SW_RIGHT_X2,
+       .speed = SW_FR2,
+       .axis = 0},
+     { .coord = SW_RIGHT_X1,
+       .speed = SW_FR1,
+       .axis = 0},
+     { .coord = SW_RIGHT_X2,
+       .speed = SW_FR1,
+       .axis = 0},
+     { .coord = SW_RIGHT_X1,
+       .speed = SW_FR1,
+       .axis = 0}},
+
+    // E1
+    {{ .coord = SW_LEFT_X1,
+       .speed = SW_FR0,
+       .axis = 0},
+     { .coord = SW_BOTTOM_Y,
+       .speed = SW_FR0,
+       .axis = 1},
+     { .coord = SW_LEFT_X2,
+       .speed = SW_FR2,
+       .axis = 0},
+     { .coord = SW_LEFT_X1,
+       .speed = SW_FR1,
+       .axis = 0},
+     { .coord = SW_LEFT_X2,
+       .speed = SW_FR1,
+       .axis = 0},
+     { .coord = SW_LEFT_X1,
+       .speed = SW_FR1,
+       .axis = 0}},
+
+};
+
+
+inline void mechanic_parking_extruder_tool_change(const uint8_t new_tool, bool no_move)
+{
+    if (no_move) return;
+    if (new_tool >= sizeof(sw_moves) / sizeof(sw_moves[0]) ) return;
+    if (homing_needed_error()) return;
+
+    size_t i;
+    const float oldx = current_position.x,
+                oldy = current_position.y;
+
+    for(i = 0; i < sizeof(sw_moves[0]) / sizeof(sw_moves[0][0]); i++)
+    {
+        const sw_move_t *p = &sw_moves[new_tool][i];
+        // Don't break switch
+        if(p->axis == 0)
+        {
+            current_position.x = p->coord;
+        } else
+        {
+            current_position.y = p->coord;
+        }
+
+        planner.buffer_line(current_position, p->speed, new_tool);
+        planner.synchronize();
+    }
+
+    current_position.y = oldy;
+
+    planner.buffer_line(current_position, SW_FR0, 0);
+    planner.synchronize();
+
+    current_position.x = oldx;
+
+    planner.buffer_line(current_position, SW_FR0, 0);
+    planner.synchronize();
+}
+
 
 #if ENABLED(MAGNETIC_PARKING_EXTRUDER)
 
@@ -900,7 +999,6 @@ void fast_line_to_current(const AxisEnum fr_axis) { _line_to_current(fr_axis, 0.
  * Prime active tool using TOOLCHANGE_FILAMENT_SWAP settings
  */
 #if ENABLED(TOOLCHANGE_FILAMENT_SWAP)
-
   void tool_change_prime() {
     if (toolchange_settings.extra_prime > 0
       && TERN(PREVENT_COLD_EXTRUSION, !thermalManager.targetTooColdToExtrude(active_extruder), 1)
@@ -1040,7 +1138,7 @@ void tool_change(const uint8_t new_tool, bool no_move/*=false*/) {
 
     #if HAS_LEVELING
       // Set current position to the physical position
-      TEMPORARY_BED_LEVELING_STATE(false);
+      //TEMPORARY_BED_LEVELING_STATE(false);
     #endif
 
     // First tool priming. To prime again, reboot the machine.
@@ -1137,6 +1235,8 @@ void tool_change(const uint8_t new_tool, bool no_move/*=false*/) {
 
       #if ENABLED(DUAL_X_CARRIAGE)
         dualx_tool_change(new_tool, no_move);
+      #elif ENABLED(MECHANIC_PARKING_EXTRUDER)
+        mechanic_parking_extruder_tool_change(new_tool, no_move);
       #elif ENABLED(PARKING_EXTRUDER)                                   // Dual Parking extruder
         parking_extruder_tool_change(new_tool, no_move);
       #elif ENABLED(MAGNETIC_PARKING_EXTRUDER)                          // Magnetic Parking extruder
@@ -1232,7 +1332,7 @@ void tool_change(const uint8_t new_tool, bool no_move/*=false*/) {
             planner.buffer_line(current_position, planner.settings.max_feedrate_mm_s[X_AXIS], new_tool);
             planner.synchronize();
           }
-        #else
+        #elif DISABLED(MECHANIC_PARKING_EXTRUDER)
           apply_motion_limits(destination);
         #endif
 
