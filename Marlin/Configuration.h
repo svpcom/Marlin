@@ -599,13 +599,13 @@
   #if ENABLED(PID_PARAMS_PER_HOTEND)
     // Specify up to one value per hotend here, according to your setup.
     // If there are fewer values, the last one applies to the remaining hotends.
-    #define DEFAULT_Kp_LIST {  10.05,  10.05 }
-    #define DEFAULT_Ki_LIST {  0.70,  0.70 }
-    #define DEFAULT_Kd_LIST { 36.00, 36.00 }
+    #define DEFAULT_Kp_LIST {  8.00,  8.00 }
+    #define DEFAULT_Ki_LIST {  1.50,  1.50 }
+    #define DEFAULT_Kd_LIST { 70.00, 70.00 }
   #else
-    #define DEFAULT_Kp  10.05
-    #define DEFAULT_Ki   0.70
-    #define DEFAULT_Kd  36.00
+    #define DEFAULT_Kp   8.00
+    #define DEFAULT_Ki   1.50
+    #define DEFAULT_Kd  70.00
   #endif
 #endif // PIDTEMP
 

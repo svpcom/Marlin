@@ -162,9 +162,9 @@ void fast_line_to_current(const AxisEnum fr_axis) { _line_to_current(fr_axis, 0.
 #define SW_FR2 MMM_TO_MMS(1000)
 #define SW_BOTTOM_Y -10.0
 #define SW_LEFT_X1 10.0
-#define SW_LEFT_X2 0.8
+#define SW_LEFT_X2 0.2
 #define SW_RIGHT_X1 210.0
-#define SW_RIGHT_X2 219.0
+#define SW_RIGHT_X2 219.5
 
 typedef struct
 {
