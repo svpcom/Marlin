@@ -304,7 +304,9 @@ void GcodeSuite::G28() {
         const bool homed_towards_tool = old_tool_index == TERN(X_HOME_TO_MIN, 0, 1),
                    pe_final_change_must_unpark = parking_extruder_unpark_after_homing(old_tool_index, homed_towards_tool);
       #endif
+      #if DISABLED(MECHANIC_PARKING_EXTRUDER)
       tool_change(0, true);
+      #endif
     #endif
 
     TERN_(HAS_DUPLICATION_MODE, set_duplication_enabled(false));
@@ -559,7 +561,7 @@ void GcodeSuite::G28() {
     TERN_(CAN_SET_LEVELING_AFTER_G28, if (leveling_restore_state) set_bed_leveling_enabled());
 
     // Restore the active tool after homing
-    #if HAS_MULTI_HOTEND && (DISABLED(DELTA) || ENABLED(DELTA_HOME_TO_SAFE_ZONE))
+    #if HAS_MULTI_HOTEND && DISABLED(MECHANIC_PARKING_EXTRUDER) && (DISABLED(DELTA) || ENABLED(DELTA_HOME_TO_SAFE_ZONE))
       tool_change(old_tool_index, TERN(PARKING_EXTRUDER, !pe_final_change_must_unpark, DISABLED(DUAL_X_CARRIAGE)));   // Do move if one of these
     #endif
 

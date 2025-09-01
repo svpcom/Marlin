@@ -282,6 +282,8 @@
  */
 //#define MAGNETIC_PARKING_EXTRUDER
 
+#define MECHANIC_PARKING_EXTRUDER
+
 #if ANY(PARKING_EXTRUDER, MAGNETIC_PARKING_EXTRUDER)
 
   #define PARKING_EXTRUDER_PARKING_X { -78, 184 }     // X positions for parking the extruders
@@ -1904,7 +1906,7 @@
 
 // The size of the printable area
 #define X_BED_SIZE 220
-#define Y_BED_SIZE 220
+#define Y_BED_SIZE 210  //bottom 10mm for toolswitch
 
 // Travel limits (linear=mm, rotational=°) after homing, corresponding to endstop positions.
 #define X_MIN_POS 0
